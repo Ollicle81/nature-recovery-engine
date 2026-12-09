@@ -19,6 +19,10 @@ On GitHub Pages it can map anywhere in England, because the browser fetches open
 - `d3-contour.js`: d3-array and d3-contour 4.0.2 (ISC licence), used to draw smooth map outlines
 - `presets/`: four example areas, saved from live data in December 2026
 
+## Basemap
+
+The plan can sit on OpenStreetMap streets or Esri World Imagery aerial photography. Tiles load straight from those services in the browser, so they need a network connection and are shown with their attribution. They do not load in sandboxed previews, where the page falls back to no basemap. Please respect the tile usage policies of both services if you deploy this widely.
+
 ## Data
 
 - Living England 2022-23, Natural England
@@ -26,6 +30,7 @@ On GitHub Pages it can map anywhere in England, because the browser fetches open
 - SSSIs, National and Local Nature Reserves, Ancient Woodland Inventory, Natural England
 - Flood Map for Planning, flood zones 2 and 3, Environment Agency
 - Place search: postcodes.io
+- Basemaps: © OpenStreetMap contributors; Imagery © Esri, Maxar, Earthstar Geographics
 
 Contains Natural England and Environment Agency data © Crown copyright and database right 2026, used under the Open Government Licence v3.0. Contains Ordnance Survey data © Crown copyright and database right 2026.
 

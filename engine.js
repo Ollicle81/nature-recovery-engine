@@ -420,6 +420,16 @@ function chaikinOpen(pts, it) {
   return pts;
 }
 
-const api = { vectorise, decodeVec, chaikin, chaikinOpen, LE, GROUPS, FOCUS, F, leCode, phiGroup, toBNG, gridRef, parseGridRef, makeGrid, rasterise, pack, unpack, run, wfsUrl, layerList };
+// Inverse of toBNG by Newton iteration (about 1 m)
+function fromBNG(e, n) {
+  let lat = 53, lon = -2 + (e - 400000) / (111320 * Math.cos(53 * Math.PI / 180));
+  for (let i = 0; i < 6; i++) {
+    const [e0, n0] = toBNG(lat, lon), h = 1e-5, [e1, n1] = toBNG(lat + h, lon), [e2, n2] = toBNG(lat, lon + h);
+    const a = (e1 - e0) / h, b = (e2 - e0) / h, c = (n1 - n0) / h, d = (n2 - n0) / h, det = a * d - b * c, de = e - e0, dn = n - n0;
+    lat += (d * de - b * dn) / det; lon += (-c * de + a * dn) / det;
+  }
+  return [lat, lon];
+}
+const api = { fromBNG, vectorise, decodeVec, chaikin, chaikinOpen, LE, GROUPS, FOCUS, F, leCode, phiGroup, toBNG, gridRef, parseGridRef, makeGrid, rasterise, pack, unpack, run, wfsUrl, layerList };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NRE = api;
 })(typeof self !== 'undefined' ? self : this);

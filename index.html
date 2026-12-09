@@ -81,7 +81,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .atlas{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 40px}
 .fig{position:relative;aspect-ratio:1;width:100%;background:var(--panel)}
 .fig canvas,.fig svg{position:absolute;inset:0;width:100%;height:100%}
-.fig canvas{cursor:crosshair}.fig svg{pointer-events:none;overflow:visible}
+.fig canvas{cursor:crosshair}.fig #bm{pointer-events:none}
+.attr{position:absolute;left:6px;bottom:4px;font-size:11px;line-height:1.3;color:var(--ink);background:color-mix(in srgb,var(--bg) 82%,transparent);padding:1px 5px;max-width:60%;pointer-events:none}.fig svg{pointer-events:none;overflow:visible}
 .load[hidden]{display:none}.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;text-align:center;padding:20px}
 .under{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 16px;margin-top:12px}
 .tog{display:flex;flex-wrap:wrap;gap:8px}.tog button{font:400 14px/1.2 Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:0;border-radius:2px;padding:0 12px;min-height:44px;cursor:pointer}.tog button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--ink)}
@@ -106,9 +107,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 <main class="band" style="padding-top:0"><div class="wrap">
   <div class="atlas">
     <div>
-      <div class="fig" id="fig"><canvas id="cv" role="img" aria-label="Plan of the chosen square showing existing habitat and the best places for new habitat"></canvas><svg id="ov"></svg><div class="load" id="load">Loading the first example…</div></div>
+      <div class="fig" id="fig"><canvas id="bm" aria-hidden="true"></canvas><canvas id="cv" role="img" aria-label="Plan of the chosen square showing existing habitat and the best places for new habitat"></canvas><svg id="ov"></svg><div class="attr" id="attr"></div><div class="load" id="load">Loading the first example…</div></div>
       <div class="under">
         <div class="seg" id="view" role="group" aria-label="Map view"><button data-v="opp" aria-pressed="true">Opportunities</button><button data-v="now">Networks now</button><button data-v="after">Networks after</button><button data-v="cover">Land cover</button></div>
+        <div class="seg" id="base" role="group" aria-label="Basemap"><button data-v="off">No basemap</button><button data-v="streets" aria-pressed="true">Streets</button><button data-v="aerial">Aerial</button></div>
         <div class="tog" id="lay" role="group" aria-label="Map layers"><button data-v="des" aria-pressed="true">Designated sites</button><button data-v="aw" aria-pressed="true">Ancient woodland</button><button data-v="fz" aria-pressed="false">Flood zones</button></div>
       </div>
       <div class="legend" id="legend"></div>
@@ -187,7 +189,7 @@ const PRESETS = [
   { id: 'wareham', name: 'Wareham heaths, Dorset' },
   { id: 'lewes', name: 'South Downs at Lewes' }
 ];
-const S = { lay: { des: true, aw: true, fz: false }, geo: null, g: null, d: null, focus: 'wood', pct: 3, view: 'opp', size: 6000, place: '', preset: null, res: null, live: null, busy: false, ref: '' };
+const S = { base: 'streets', lay: { des: true, aw: true, fz: false }, geo: null, g: null, d: null, focus: 'wood', pct: 3, view: 'opp', size: 6000, place: '', preset: null, res: null, live: null, busy: false, ref: '' };
 const fmtHa = v => v >= 10 ? Math.round(v).toLocaleString('en-GB') : v.toFixed(1);
 const pctS = v => Math.round(v * 100) + '%';
 
@@ -234,6 +236,7 @@ function setGeo(vec) {
   S.geo = { le: dec.le.map(o => ({ c: o.c, path: ringsPath(o.rings, 2) })), phi: dec.phi.map(o => ({ g: o.c, path: ringsPath(o.rings, 1), pts: o.rings[0] })) };
   const g = S.g, N = g.W * g.H, f = bit => { const m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = S.d.flags[i] & bit ? 1 : 0; return m; };
   S.dm = { des: maskPath(f(NRE.F.SSSI | NRE.F.NNR | NRE.F.LNR)), aw: maskPath(f(NRE.F.AW)), fz2: maskPath(f(NRE.F.FZ2)), fz3: maskPath(f(NRE.F.FZ3)) };
+  drawBase();
 }
 // Light blur then trace at 0.5: soft, sub-cell edges from a binary mask
 function blurf(a, W, H) {
@@ -270,7 +273,7 @@ function netOf(o, net, core) {
 
 /* ---- Drawing ---- */
 function haloStroke(cx, p, bg, col, dash, lw, px) {
-  cx.setLineDash([]); cx.strokeStyle = bg; cx.lineWidth = lw * 2.0 * px; cx.stroke(p);
+  cx.setLineDash([]); cx.strokeStyle = bg; cx.lineWidth = lw * 2.4 * px; cx.stroke(p);
   cx.setLineDash(dash.map(v => v * lw * px)); cx.strokeStyle = col; cx.lineWidth = lw * px; cx.stroke(p); cx.setLineDash([]);
 }
 function drawMap() {
@@ -281,17 +284,21 @@ function drawMap() {
   const net = v === 'after' ? r.net2 : r.net1, fade = c => netView ? mix(c, P.bg, .55) : c, d = dpr; // d: device pixels per css pixel
   cx.setTransform(s, 0, 0, s, 0, 0); cx.lineJoin = 'round'; cx.lineCap = 'round';
   const u = d * px; // one css pixel, in metres
+  const onMap = S.base !== 'off', A = onMap ? .78 : 1;
+  if (!onMap) {
   cx.fillStyle = css(fade(P.lc[5])); cx.fillRect(0, 0, g.size, g.size);
   // land cover
   const lc = P.lc.map(c => css(fade(c))); let last = -1; cx.lineWidth = 0.9 * px;
   for (const o of S.geo.le) { if (o.c !== last) { last = o.c; cx.fillStyle = cx.strokeStyle = lc[o.c]; } cx.fill(o.path, 'evenodd'); cx.stroke(o.path); }
-  if (!netView) { // soft edges on trees and water
+  }
+  if (!netView && !onMap) { // soft edges on trees and water
     cx.lineWidth = 0.8 * u;
     for (const [cs, col] of [[[1, 2], P.wood], [[11], P.water]]) { cx.strokeStyle = css(col); for (const o of S.geo.le) if (cs.includes(o.c)) cx.stroke(o.path); }
   }
-  // flood zones, under the habitat
+  // flood zones
   if (S.lay.fz) { cx.strokeStyle = css(P.fz); cx.lineWidth = 1.3 * u; cx.setLineDash([]); cx.stroke(S.dm.fz3); cx.setLineDash([5 * u, 4 * u]); cx.lineWidth = 1.1 * u; cx.stroke(S.dm.fz2); cx.setLineDash([]); }
   // opportunities (graded) and new habitat
+  cx.globalAlpha = A;
   if (v === 'opp') { S.rm.z.forEach((p, k) => { cx.fillStyle = css(P.z[k]); cx.fill(p, 'evenodd'); }); }
   if (netView) {
     const rm = S.rm.reach[v] || reachMasks(v);
@@ -307,6 +314,7 @@ function drawMap() {
     cx.fillStyle = cx.strokeStyle = css(c); cx.fill(o.path, 'evenodd'); cx.stroke(o.path);
   } });
   if (v === 'after') { cx.fillStyle = cx.strokeStyle = css(P.pick); cx.fill(S.rm.pick, 'evenodd'); }
+  cx.globalAlpha = 1;
   // designations
   if (S.lay.aw) {
     const t = document.createElement('canvas'); t.width = t.height = 14; const tx = t.getContext('2d');
@@ -314,7 +322,7 @@ function drawMap() {
     const pt = cx.createPattern(t, 'repeat'); pt.setTransform(new DOMMatrix().scale(u * 6 / 14));
     cx.fillStyle = pt; cx.fill(S.dm.aw, 'evenodd');
   }
-  if (S.lay.des) haloStroke(cx, S.dm.des, css(P.bg), css(P.ink), [4, 2.6], 1.0, u);
+  if (S.lay.des) haloStroke(cx, S.dm.des, css(P.bg), css(P.ink), [], 1.3, u);
   drawOverlay(W);
 }
 function drawOverlay(W) {
@@ -324,7 +332,7 @@ function drawOverlay(W) {
     for (const l of r.chosen) {
       const raw = [...l.halves[0]].reverse().concat(l.halves[1]).map(i => [(i % g.W + .5) * k, (((i / g.W) | 0) + .5) * k]);
       const pts = NRE.chaikinOpen(raw, 2).map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1));
-      s += `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--bg)" stroke-width="3.4" stroke-linejoin="round" opacity=".8"/><polyline points="${pts.join(' ')}" fill="none" stroke="${ink}" stroke-width="1.4" stroke-dasharray="4 3" stroke-linejoin="round"/>`;
+      s += `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--bg)" stroke-width="3.4" stroke-linejoin="round" opacity=".8"/><polyline points="${pts.join(' ')}" fill="none" stroke="${ink}" stroke-width="3.2" stroke-dasharray="0.1 6" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
     const rr = W < 520 ? 10 : 12;
     for (const o of r.sites) {
@@ -337,19 +345,52 @@ function drawOverlay(W) {
   s += `<rect x="${W - 34}" y="8" width="26" height="34" fill="var(--bg)" opacity=".85"/><path d="M${W - 21} 14 l6 14 h-12z" fill="${ink}"/><text x="${W - 21}" y="40" text-anchor="middle" font-size="11" font-weight="600" fill="${ink}">N</text>`;
   ov.setAttribute('viewBox', `0 0 ${W} ${W}`); ov.innerHTML = s;
 }
-const ro = new ResizeObserver(() => drawMap()); ro.observe(fig);
+const bm = $('#bm'), tiles = new Map();
+const BASES = {
+  streets: { url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, attr: '© OpenStreetMap contributors' },
+  aerial: { url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, attr: 'Imagery © Esri, Maxar, Earthstar Geographics' }
+};
+function tile(url) {
+  let t = tiles.get(url); if (t) return t;
+  const img = new Image(); t = { img, ok: false }; tiles.set(url, t);
+  img.onload = () => { t.ok = true; S.anyTile = true; clearTimeout(S.bt); S.bt = setTimeout(drawBase, 90); };
+  img.onerror = () => { if (!S.anyTile && !S.errT) S.errT = setTimeout(() => { S.errT = 0; if (!S.anyTile && S.base !== 'off') { S.base = 'off'; syncBase(); drawBase(); drawMap(); legend(); status('Basemap images could not load here, so the plan shows without one. They load on the hosted copy.'); } }, 2500); };
+  img.src = url; return t;
+}
+function drawBase() {
+  const g = S.g, W = fig.clientWidth; if (!g || !W) return;
+  const dpr = Math.min(3, Math.max(2, devicePixelRatio || 1)); bm.width = bm.height = Math.round(W * dpr);
+  const cx = bm.getContext('2d'), B = BASES[S.base]; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, bm.width, bm.height);
+  $('#attr').textContent = B ? B.attr : ''; if (!B) return;
+  const s = bm.width / g.size, [lat0] = NRE.fromBNG(g.cx, g.cy), rad = Math.PI / 180;
+  const cor = [[g.x0, g.y0], [g.x0, g.y1], [g.x1, g.y0], [g.x1, g.y1]].map(([e, n]) => NRE.fromBNG(e, n));
+  let z = Math.max(10, Math.min(18, Math.ceil(Math.log2(156543.03 * Math.cos(lat0 * rad) * s / 1.45)))), n, X0, X1, Y0, Y1;
+  for (;; z--) {
+    n = 2 ** z; const xs = cor.map(([la, lo]) => (lo + 180) / 360 * n), ys = cor.map(([la]) => (1 - Math.log(Math.tan(la * rad) + 1 / Math.cos(la * rad)) / Math.PI) / 2 * n);
+    X0 = Math.floor(Math.min(...xs)); X1 = Math.floor(Math.max(...xs)); Y0 = Math.floor(Math.min(...ys)); Y1 = Math.floor(Math.max(...ys));
+    if ((X1 - X0 + 1) * (Y1 - Y0 + 1) <= 120 || z <= 10) break;
+  }
+  const at = (X, Y) => { const lo = X / n * 360 - 180, la = Math.atan(Math.sinh(Math.PI * (1 - 2 * Y / n))) / rad, [e, nn] = NRE.toBNG(la, lo); return [(e - g.x0) * s, (g.y1 - nn) * s]; };
+  for (let X = X0; X <= X1; X++) for (let Y = Y0; Y <= Y1; Y++) {
+    const t = tile(B.url(z, X, Y)); if (!t.ok) continue;
+    const a = at(X, Y), b = at(X + 1, Y), c = at(X, Y + 1);
+    cx.setTransform((b[0] - a[0]) / 256, (b[1] - a[1]) / 256, (c[0] - a[0]) / 256, (c[1] - a[1]) / 256, a[0], a[1]); cx.drawImage(t.img, -0.5, -0.5, 257, 257);
+  }
+}
+function syncBase() { for (const b of document.querySelectorAll('#base button')) b.setAttribute('aria-pressed', String(b.dataset.v === S.base)); }
+const ro = new ResizeObserver(() => { drawBase(); drawMap(); }); ro.observe(fig);
 
 function legend() {
   const P = pal(), nm = S.res.fc.name, one = c => `<i style="background:${css(c)}"></i>`, many = a => `<i class="rp">${a.map(c => `<b style="background:${css(c)}"></b>`).join('')}</i>`;
-  const line = (col, dash, w) => `<svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="${col}" stroke-width="${w || 1.5}" stroke-dasharray="${dash}"/></svg>`;
+  const line = (col, dash, w, cap) => `<svg width="24" height="8" aria-hidden="true"><line x1="2" y1="4" x2="22" y2="4" stroke="${col}" stroke-width="${w || 1.5}"${dash ? ` stroke-dasharray="${dash}"` : ''}${cap ? ' stroke-linecap="round"' : ''}/></svg>`;
   let it = [];
   if (S.view === 'opp') it = [[one(P.core), 'Existing ' + nm + ' (priority habitat)'], [one(P.pick), 'New habitat sites'], [many(P.z), 'Opportunity, lower to higher'], [many([P.grp[1], P.grp[2], P.grp[3], P.grp[4]]), 'Other priority habitat']];
   else if (S.view === 'cover') it = [[one(P.core), 'Priority ' + nm], [many([P.grp[1], P.grp[2], P.grp[3], P.grp[4]]), 'Other priority habitat'], ...[1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13].map(c => [one(P.lc[c]), NRE.LE[c]])];
   else it = [[one(P.net), 'Largest ' + nm + ' network'], [one(P.netz), 'Its reach'], [one(P.oth), 'Other networks'], [one(P.othz), 'Their reach']].concat(S.view === 'after' ? [[one(P.pick), 'New habitat']] : []);
-  if (S.view === 'opp') it.push([line('var(--ink)', '4 3'), 'Least-cost joining route']);
-  if (S.lay.des) it.push([line('var(--ink)', '5 3', 1.6), 'Designated sites']);
+  if (S.view === 'opp') it.push([line('var(--ink)', '0.1 6', 3.2, 1), 'Least-cost joining route (dotted)']);
+  if (S.lay.des) it.push([line('var(--ink)', '', 1.8), 'Designated site boundary (solid line)']);
   if (S.lay.aw) it.push([`<svg width="22" height="8" aria-hidden="true"><rect width="22" height="8" fill="${css(P.core)}"/>${[3, 9, 15].map(x => `<circle cx="${x}" cy="4" r="1.3" fill="${css(P.aw)}"/>`).join('')}</svg>`, 'Ancient woodland']);
-  if (S.lay.fz) it.push([line(css(P.fz), '0', 1.6) + line(css(P.fz), '5 4', 1.4), 'Flood zones 3 and 2']);
+  if (S.lay.fz) it.push([line(css(P.fz), '', 1.6) + line(css(P.fz), '5 4', 1.4), 'Flood zones 3 and 2']);
   $('#legend').innerHTML = it.map(([sw, t]) => `<span>${sw}${esc(t)}</span>`).join('');
 }
 
@@ -528,6 +569,7 @@ $('#find').addEventListener('submit', async e => {
   try { const p = await locate(q); if (!p) { status('No match for “' + q + '”. Try a postcode or a grid reference.'); return; } liveLoad(p.e, p.n, p.name); }
   catch (err) { if (err instanceof TypeError) { S.live = false; liveControls(); status('This copy cannot reach the place and data services, so it runs on the four examples. The hosted copy can map anywhere in England.'); } else status('Search failed: ' + err.message); }
 });
+$('#base').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.base = b.dataset.v; S.anyTile = false; syncBase(); drawBase(); if (S.res) { drawMap(); legend(); } });
 function syncLay() { for (const b of document.querySelectorAll('#lay button')) b.setAttribute('aria-pressed', String(!!S.lay[b.dataset.v])); }
 $('#lay').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.lay[b.dataset.v] = !S.lay[b.dataset.v]; syncLay(); if (S.res) { drawMap(); legend(); } });
 function cellAt(ev) { const rc = cv.getBoundingClientRect(), g = S.g; const c = Math.floor((ev.clientX - rc.left) / rc.width * g.W), r = Math.floor((ev.clientY - rc.top) / rc.height * g.H); return c >= 0 && r >= 0 && c < g.W && r < g.H ? r * g.W + c : -1; }
