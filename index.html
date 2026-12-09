@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nature Recovery Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical manual from a landscape practice, calm and exact
+   IDEA an ecological network plan: habitat patches, the gaps between them, the land that closes them
+   PICTURE a raster plan of the chosen square, existing habitat in ink, new habitat in Inca Orange, lettered sites
+   COLOUR white ground, Mallard Green ink and land tints, Potters Pink panels and built-up land, Inca Orange for new habitat only
+   TYPE Inter 600 headlines, Inter 400 text, Inter 500 labels
+   LAYOUT laptop: title across, controls, map left with findings right, then the brief as a sheet; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b2522);--ink:light-dark(#2D3D39,#EFE7E5);--mute:light-dark(#6C7774,#ABB1B0);--rule:light-dark(#ABB1B0,#45524e);--panel:light-dark(#EFE7E5,#26322f);--pink:light-dark(#DFCECB,#33403c);--acc:#CD8161;--sheet:light-dark(#ffffff,#202b28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3,h4{font-weight:600;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:clamp(28px,3.4vw,40px);line-height:1.1}
+p{margin:0 0 .8em;max-width:68ch}.cap{font-size:14px;color:var(--mute);line-height:1.45}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+.lab{font:500 14px/1.3 Inter,system-ui,sans-serif;margin:0 0 6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-bottom:0}
+.head{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px 48px;align-items:end;border-top:2px solid var(--ink);padding-top:20px}
+h1{font-size:clamp(40px,5.6vw,76px);line-height:1}
+.lead{font-size:clamp(18px,1.6vw,21px);line-height:1.45;margin:0}
+.ctl{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px 40px;margin:28px 0 22px;align-items:end}
+.find{display:flex;gap:8px}
+.find input{flex:1;font:400 16px/1 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--ink);border-radius:2px;padding:0 12px;min-height:44px}
+.btn,.seg button{font:500 15px/1 Inter,system-ui,sans-serif;color:var(--ink);background:none;border:1px solid var(--ink);border-radius:2px;padding:0 16px;min-height:44px;cursor:pointer}
+.btn.solid{background:var(--ink);color:var(--bg)}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--ink);border-radius:2px;width:max-content;max-width:100%}
+.seg button{border:0;border-radius:0}.seg button+button{border-left:1px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{font:400 14px/1.2 Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:0;border-radius:2px;padding:0 12px;min-height:44px;cursor:pointer}
+.chips button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.status{font-size:14px;color:var(--mute);margin:8px 0 0;min-height:1.45em}
+@media(max-width:860px){.head,.ctl{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.chips{display:grid;grid-template-columns:1fr 1fr}.chips button{font-size:13px;text-align:left}.seg{width:100%}.seg button{flex:1 1 auto;padding:0 10px}}
+</style>
+<header class="band top"><div class="wrap">
+  <p class="lab" style="color:var(--mute)">Nature Recovery Opportunity Engine</p>
+  <div class="head">
+    <h1>Where new habitat joins up the most</h1>
+    <p class="lead">Pick a place in England and a habitat. The engine maps what is already there, finds the gaps that keep it apart, and spends a small land budget where it joins up most. Then it writes the brief.</p>
+  </div>
+  <div class="ctl">
+    <div>
+      <p class="lab" id="findlab">Place: postcode, town, grid reference or lat, long</p>
+      <form class="find" id="find" autocomplete="off"><input id="q" aria-labelledby="findlab" placeholder="HD6 1AA, Hebden Bridge, SE 145 228"><button class="btn solid" type="submit">Map it</button></form>
+      <div class="chips" id="presets" role="group" aria-label="Example areas"></div>
+      <p class="status" id="status" role="status"></p>
+    </div>
+    <div>
+      <p class="lab">Habitat</p>
+      <div class="seg" id="focus" role="group" aria-label="Habitat"><button data-v="wood">Woodland</button><button data-v="grass">Grassland</button><button data-v="wet">Wetland</button><button data-v="heath">Heath and bog</button></div>
+      <p class="lab" style="margin-top:14px">Area</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px 12px">
+        <div class="seg" id="size" role="group" aria-label="Area size"><button data-v="4000">4 km</button><button data-v="6000" aria-pressed="true">6 km</button><button data-v="8000">8 km</button></div>
+        <div class="seg" id="move" role="group" aria-label="Move the square"><button data-v="w" aria-label="Move west">←</button><button data-v="n" aria-label="Move north">↑</button><button data-v="s" aria-label="Move south">↓</button><button data-v="e" aria-label="Move east">→</button></div>
+      </div>
+    </div>
+  </div>
+</div></header>
+
+<style>
+.atlas{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 40px}
+.fig{position:relative;aspect-ratio:1;width:100%;background:var(--panel)}
+.fig canvas,.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig canvas{cursor:crosshair}.fig svg{pointer-events:none;overflow:visible}
+.load[hidden]{display:none}.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;text-align:center;padding:20px}
+.under{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 16px;margin-top:12px}
+.tog{display:flex;flex-wrap:wrap;gap:8px}.tog button{font:400 14px/1.2 Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:0;border-radius:2px;padding:0 12px;min-height:44px;cursor:pointer}.tog button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.legend i.rp{display:inline-flex;border:0;width:auto}.legend i.rp b{width:12px;height:14px;display:block;border:.5px solid var(--rule);border-left-width:0}.legend i.rp b:first-child{border-left-width:.5px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:14px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:14px;height:14px;display:inline-block;border:.5px solid var(--rule)}
+.info{font-size:14px;color:var(--mute);margin-top:6px;min-height:1.45em}
+.panel{background:var(--panel);padding:22px 22px 18px;align-self:start}
+.big{font-size:clamp(44px,5vw,64px);line-height:1;font-weight:600;letter-spacing:-.03em;margin:6px 0 4px;white-space:nowrap}
+.big span{color:var(--mute);font-weight:400}
+.sub{font-size:17px;margin-bottom:14px}
+.kf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;border-top:.5px solid var(--ink);padding-top:12px;margin-top:12px}
+.kf div{font-size:14px;line-height:1.3}.kf strong{display:block;font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.15;white-space:nowrap}
+.budget{border-top:.5px solid var(--ink);padding-top:12px;margin-top:14px}
+.budget input{width:100%;accent-color:var(--acc);min-height:44px}
+.warn{font-size:15px;border-top:.5px solid var(--ink);padding-top:10px;margin:12px 0 0}
+.sites{list-style:none;padding:0;margin:12px 0 0;border-top:.5px solid var(--ink)}
+.sites li{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:8px;font-size:14px;padding:7px 0;border-bottom:.5px solid var(--rule)}
+.sites b{font-weight:600}.sites .ha{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:860px){.atlas{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band" style="padding-top:0"><div class="wrap">
+  <div class="atlas">
+    <div>
+      <div class="fig" id="fig"><canvas id="cv" role="img" aria-label="Plan of the chosen square showing existing habitat and the best places for new habitat"></canvas><svg id="ov"></svg><div class="load" id="load">Loading the first example…</div></div>
+      <div class="under">
+        <div class="seg" id="view" role="group" aria-label="Map view"><button data-v="opp" aria-pressed="true">Opportunities</button><button data-v="now">Networks now</button><button data-v="after">Networks after</button><button data-v="cover">Land cover</button></div>
+        <div class="tog" id="lay" role="group" aria-label="Map layers"><button data-v="des" aria-pressed="true">Designated sites</button><button data-v="aw" aria-pressed="true">Ancient woodland</button><button data-v="fz" aria-pressed="false">Flood zones</button></div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <p class="info" id="info">Tap or hover on the plan to read a cell.</p>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+</div></main>
+
+<style>
+.briefband{background:var(--panel)}
+.bhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 24px;margin-bottom:20px}
+.sheet{background:var(--sheet);max-width:900px;padding:clamp(22px,4vw,48px);box-shadow:0 1px 0 var(--rule)}
+.sheet h3{font-size:26px;line-height:1.15;margin:4px 0 6px}
+.sheet h4{font-size:15px;font-weight:600;letter-spacing:0;border-top:.5px solid var(--ink);padding-top:10px;margin:22px 0 8px}
+.sheet p,.sheet li{font-size:15.5px;line-height:1.5}
+.sheet ul{margin:0;padding-left:1.1em}.sheet li{margin:0 0 4px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:14px;color:var(--mute)}
+.sheet table{width:100%;border-collapse:collapse;font-size:14.5px}
+.sheet th{font-weight:500;text-align:left;border-bottom:.5px solid var(--ink);padding:6px 8px 6px 0;vertical-align:bottom}
+.sheet td{border-bottom:.5px solid var(--rule);padding:7px 8px 7px 0;vertical-align:top}
+.sheet td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sheet td:first-child{font-weight:600}
+.copied{font-size:14px;color:var(--mute);margin-left:10px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:.5px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td.n{text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;font-weight:500;color:var(--mute)}.stack td:empty{display:none}}
+@media print{body>*:not(.briefband){display:none}.briefband{background:none;padding:0}.bhead{display:none}.sheet{box-shadow:none;max-width:none;padding:0}}
+</style>
+<section class="band briefband" id="brief"><div class="wrap">
+  <div class="bhead">
+    <div><p class="lab">One-page design brief</p><h2>Written from the analysis</h2></div>
+    <div><button class="btn solid" id="copy" type="button">Copy brief</button><button class="btn" id="print" type="button" hidden style="margin-left:8px">Print</button><span class="copied" id="copied" role="status"></span></div>
+  </div>
+  <article class="sheet" id="sheet"><p class="cap">The brief appears once an area has loaded.</p></article>
+</div></section>
+
+<style>
+.how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 48px}
+.how h3{font-size:19px;margin:18px 0 6px;border-top:.5px solid var(--ink);padding-top:10px}
+.how p{font-size:16px}
+.src{columns:2;column-gap:48px;font-size:14px;color:var(--mute);padding-left:1.1em}.src li{margin:0 0 6px;break-inside:avoid}
+@media(max-width:760px){.how{grid-template-columns:minmax(0,1fr)}.src{columns:1}}
+</style>
+<section class="band" id="method"><div class="wrap">
+  <h2>How the engine works</h2>
+  <div class="how">
+    <div><h3>1. Read the land</h3><p>For the chosen square it pulls Natural England’s Living England habitat map, a wall-to-wall map of 16 broad habitats from satellite imagery, and turns it into a grid of 10 to 16 m cells.</p></div>
+    <div><h3>2. Find the habitat that counts</h3><p>The Priority Habitat Inventory sets the core patches for the chosen habitat. Designated sites, ancient woodland and flood zones are added as weights and limits.</p></div>
+    <div><h3>3. Model how hard it is to cross</h3><p>Each land type gets a resistance for that habitat: pasture is easy for grassland species, hard for woodland ones; roads, roofs and open water are hardest. A least-cost spread from every patch shows which patches already work as one network.</p></div>
+    <div><h3>4. Find the cheapest joins</h3><p>Where two networks’ cost zones meet, the engine traces the least-cost route between them, then picks routes greedily: the cheapest ones that join the most habitat. Lawton’s “more, bigger, better and joined” becomes two scores: corridors (joined) and buffers round patches (bigger).</p></div>
+    <div><h3>5. Spend the land budget</h3><p>Only land where new habitat makes sense can score: farmland, improved grass, bracken or scrub, never existing priority habitat or SSSIs. The best cells up to the budget become sites, lettered by value.</p></div>
+    <div><h3>6. Measure the difference</h3><p>The new sites are added as habitat and the whole model runs again, so the before and after figures are measured, not guessed. The brief is then written from those numbers.</p></div>
+  </div>
+  <h3 style="font-size:19px;margin:30px 0 8px">Read it as a first look, not a plan</h3>
+  <p>Living England is modelled from satellite images and will be wrong in places. The model has no soils, ownership, heritage, access or species records. Use it to frame a conversation, a Local Nature Recovery Strategy workshop or a site visit, then check everything on the ground.</p>
+  <h3 style="font-size:19px;margin:24px 0 8px">Data and sources</h3>
+  <ul class="src">
+    <li><a href="https://environment.data.gov.uk/dataset/042f14b2-3076-420d-b604-9657c0398fae">Living England 2022–23</a>, Natural England</li>
+    <li><a href="https://environment.data.gov.uk/dataset/92b43165-0dd0-4e69-a712-1e49bb5aa0d0">Priority Habitats Inventory (England)</a>, Natural England</li>
+    <li>Sites of Special Scientific Interest, National and Local Nature Reserves, Ancient Woodland Inventory, Natural England</li>
+    <li>Flood Map for Planning, flood zones 2 and 3, Environment Agency</li>
+    <li>Place search: <a href="https://postcodes.io">postcodes.io</a>, using Ordnance Survey and ONS open data</li>
+    <li>Lawton, J. H. et al. (2010) Making Space for Nature: a review of England’s wildlife sites and ecological network. Report to Defra.</li>
+    <li>Contains Natural England and Environment Agency data © Crown copyright and database right 2026, used under the Open Government Licence v3.0. Contains Ordnance Survey data © Crown copyright and database right 2026.</li>
+  </ul>
+</div></section>
+
+<script src="d3-contour.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PRESETS = [
+  { id: 'calder', name: 'Brighouse and the Calder' },
+  { id: 'levels', name: 'Somerset Levels at Shapwick' },
+  { id: 'wareham', name: 'Wareham heaths, Dorset' },
+  { id: 'lewes', name: 'South Downs at Lewes' }
+];
+const S = { lay: { des: true, aw: true, fz: false }, geo: null, g: null, d: null, focus: 'wood', pct: 3, view: 'opp', size: 6000, place: '', preset: null, res: null, live: null, busy: false, ref: '' };
+const fmtHa = v => v >= 10 ? Math.round(v).toLocaleString('en-GB') : v.toFixed(1);
+const pctS = v => Math.round(v * 100) + '%';
+
+/* ---- Brand colour ramp: Mallard Green, Potters Pink and Inca Orange, in tints and blends ---- */
+const BR = { MG: '#2D3D39', PP: '#DFCECB', IO: '#CD8161', W: '#ffffff', WA: '#8FBBC8' };
+const GROUND = '#1b2522', DARKMAP = { '#2D3D39': '#A9BDB6', '#DFCECB': '#CDB8B3', '#ffffff': GROUND, '#8FBBC8': '#7FAAB8' };
+function dark() { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); }
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const css = c => 'rgb(' + c.map(Math.round).join(',') + ')';
+function mixc(parts) { let t = 0, r = 0, g = 0, b = 0; for (const [h, w] of parts) { const c = typeof h === 'string' ? hex(h) : h; r += c[0] * w; g += c[1] * w; b += c[2] * w; t += w; } return [r / t, g / t, b / t]; }
+// Light theme: the recipe as written, topped up with white. Dark theme: the same recipe lifted from the dark ground
+function tone(parts, k) {
+  if (!dark()) return mixc(parts);
+  const q = []; let used = 0;
+  for (const [h, w] of parts) { if (h === BR.W) continue; q.push([DARKMAP[h] || h, w * k]); used += w * k; }
+  q.push([GROUND, Math.max(0.0001, 1 - used)]); return mixc(q);
+}
+function pal() {
+  const { MG, PP, IO, W, WA } = BR, d = dark(), T = (p, k) => tone(p, k == null ? .55 : k);
+  return {
+    // 15 land covers: greens for trees and grass, pinks for open and built land, blue-grey for water
+    lc: [[[W, 1]], [[MG, .46], [W, .54]], [[MG, .57], [W, .43]], [[MG, .34], [W, .66]], [[MG, .25], [PP, .04], [W, .71]], [[MG, .13], [W, .87]], [[PP, .20], [MG, .02], [W, .78]],
+      [[PP, .45], [MG, .12], [W, .43]], [[PP, .50], [MG, .24], [W, .26]], [[PP, .34], [MG, .34], [W, .32]], [[MG, .22], [WA, .24], [W, .54]], [[WA, .62], [W, .38]],
+      [[PP, .30], [W, .70]], [[PP, .62], [MG, .06], [W, .32]], [[PP, .28], [MG, .08], [W, .64]]].map(p => T(p, .36)),
+    // priority habitat groups other than the chosen one
+    grp: [null, [[MG, .80], [W, .20]], [[MG, .42], [PP, .22], [W, .36]], [[MG, .30], [WA, .40], [W, .30]], [[PP, .58], [MG, .36], [W, .06]], [[PP, .70], [MG, .16], [W, .14]], [[MG, .56], [W, .44]]].map(p => p && T(p, .85)),
+    core: d ? hex('#EFE7E5') : hex(MG),
+    z: [[[IO, .15], [W, .85]], [[IO, .30], [W, .70]], [[IO, .52], [W, .48]]].map(p => T(p, 1)), pick: hex(IO),
+    net: d ? hex('#EFE7E5') : hex(MG), netz: T([[MG, .27], [W, .73]], 1), oth: T([[PP, .55], [MG, .45]], 1), othz: T([[PP, .55], [W, .45]], .6),
+    wood: T([[MG, .55], [W, .45]], 1), water: T([[WA, .75], [MG, .20], [W, .05]], 1), fz: T([[WA, .85], [MG, .25]], 1), bg: d ? hex(GROUND) : hex(W), ink: d ? hex('#EFE7E5') : hex(MG), mute: T([[MG, .70], [W, .30]], 1), aw: d ? hex(GROUND) : hex(W)
+  };
+}
+function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
+/* ---- Map geometry: vector shapes in metres from the grid's NW corner, y down ---- */
+const cv = $('#cv'), ov = $('#ov'), fig = $('#fig');
+function ringsPath(rings, it) {
+  const p = new Path2D();
+  for (const r0 of rings) { const r = it ? NRE.chaikin(r0, it) : r0; p.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) p.lineTo(r[i], r[i + 1]); p.closePath(); }
+  return p;
+}
+function setGeo(vec) {
+  const dec = NRE.decodeVec(vec);
+  S.geo = { le: dec.le.map(o => ({ c: o.c, path: ringsPath(o.rings, 2) })), phi: dec.phi.map(o => ({ g: o.c, path: ringsPath(o.rings, 1), pts: o.rings[0] })) };
+  const g = S.g, N = g.W * g.H, f = bit => { const m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = S.d.flags[i] & bit ? 1 : 0; return m; };
+  S.dm = { des: maskPath(f(NRE.F.SSSI | NRE.F.NNR | NRE.F.LNR)), aw: maskPath(f(NRE.F.AW)), fz2: maskPath(f(NRE.F.FZ2)), fz3: maskPath(f(NRE.F.FZ3)) };
+}
+// Light blur then trace at 0.5: soft, sub-cell edges from a binary mask
+function blurf(a, W, H) {
+  const t = new Float32Array(a.length), o = new Float32Array(a.length);
+  for (let y = 0; y < H; y++) { const r = y * W; for (let x = 0; x < W; x++) t[r + x] = (a[r + (x ? x - 1 : 0)] + a[r + x] + a[r + (x < W - 1 ? x + 1 : x)]) / 3; }
+  for (let y = 0; y < H; y++) { const u = (y ? y - 1 : 0) * W, dn = (y < H - 1 ? y + 1 : y) * W, r = y * W; for (let x = 0; x < W; x++) o[r + x] = (t[u + x] + t[r + x] + t[dn + x]) / 3; }
+  return o;
+}
+function contourPaths(field, th) {
+  const g = S.g, m = new DOMMatrix().scale(g.cell);
+  return d3.contours().size([g.W, g.H]).smooth(true).thresholds(th)(Float64Array.from(field)).map(c => {
+    const q = new Path2D(), p = new Path2D(); for (const poly of c.coordinates) for (const ring of poly) { ring.forEach((pt, k) => k ? q.lineTo(pt[0], pt[1]) : q.moveTo(pt[0], pt[1])); q.closePath(); }
+    p.addPath(q, m); return p;
+  });
+}
+function maskPath(mask) { const g = S.g; return contourPaths(blurf(blurf(Float32Array.from(mask), g.W, g.H), g.W, g.H), [0.5])[0]; }
+function resMasks() {
+  const r = S.res, g = S.g, sc = blurf(blurf(r.score, g.W, g.H), g.W, g.H);
+  S.rm = { z: contourPaths(sc, [0.34, 0.52, 0.70]), pick: maskPath(r.pick), reach: {} };
+}
+function reachMasks(view) {
+  const r = S.res, g = S.g, net = view === 'after' ? r.net2 : r.net1, a = new Uint8Array(r.N), b = new Uint8Array(r.N);
+  for (let i = 0; i < r.N; i++) { const k = net.m[i]; if (k >= 0) { if (k === net.big) a[i] = 1; else b[i] = 1; } }
+  return (S.rm.reach[view] = { big: maskPath(a), oth: maskPath(b) });
+}
+function netOf(o, net, core) {
+  const g = S.g, v = new Map(), r = o.pts, n = r.length / 2, step = Math.max(1, (n / 40) | 0);
+  for (let i = 0; i < n; i += step) {
+    const cx = Math.floor(r[2 * i] / g.cell), cy = Math.floor(r[2 * i + 1] / g.cell);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = cx + dx, Y = cy + dy; if (X < 0 || Y < 0 || X >= g.W || Y >= g.H) continue; const j = Y * g.W + X; if (core[j] && net.m[j] >= 0) v.set(net.m[j], (v.get(net.m[j]) || 0) + 1); }
+  }
+  let best = -1, bc = 0; for (const [k, c] of v) if (c > bc) { bc = c; best = k; } return best;
+}
+
+/* ---- Drawing ---- */
+function haloStroke(cx, p, bg, col, dash, lw, px) {
+  cx.setLineDash([]); cx.strokeStyle = bg; cx.lineWidth = lw * 2.0 * px; cx.stroke(p);
+  cx.setLineDash(dash.map(v => v * lw * px)); cx.strokeStyle = col; cx.lineWidth = lw * px; cx.stroke(p); cx.setLineDash([]);
+}
+function drawMap() {
+  const r = S.res, g = S.g; if (!r || !S.geo) return;
+  const W = fig.clientWidth; if (!W) return;
+  const dpr = Math.min(3, Math.max(2, devicePixelRatio || 1)); cv.width = cv.height = Math.round(W * dpr);
+  const cx = cv.getContext('2d'), s = cv.width / g.size, px = 1 / s, P = pal(), v = S.view, netView = v === 'now' || v === 'after';
+  const net = v === 'after' ? r.net2 : r.net1, fade = c => netView ? mix(c, P.bg, .55) : c, d = dpr; // d: device pixels per css pixel
+  cx.setTransform(s, 0, 0, s, 0, 0); cx.lineJoin = 'round'; cx.lineCap = 'round';
+  const u = d * px; // one css pixel, in metres
+  cx.fillStyle = css(fade(P.lc[5])); cx.fillRect(0, 0, g.size, g.size);
+  // land cover
+  const lc = P.lc.map(c => css(fade(c))); let last = -1; cx.lineWidth = 0.9 * px;
+  for (const o of S.geo.le) { if (o.c !== last) { last = o.c; cx.fillStyle = cx.strokeStyle = lc[o.c]; } cx.fill(o.path, 'evenodd'); cx.stroke(o.path); }
+  if (!netView) { // soft edges on trees and water
+    cx.lineWidth = 0.8 * u;
+    for (const [cs, col] of [[[1, 2], P.wood], [[11], P.water]]) { cx.strokeStyle = css(col); for (const o of S.geo.le) if (cs.includes(o.c)) cx.stroke(o.path); }
+  }
+  // flood zones, under the habitat
+  if (S.lay.fz) { cx.strokeStyle = css(P.fz); cx.lineWidth = 1.3 * u; cx.setLineDash([]); cx.stroke(S.dm.fz3); cx.setLineDash([5 * u, 4 * u]); cx.lineWidth = 1.1 * u; cx.stroke(S.dm.fz2); cx.setLineDash([]); }
+  // opportunities (graded) and new habitat
+  if (v === 'opp') { S.rm.z.forEach((p, k) => { cx.fillStyle = css(P.z[k]); cx.fill(p, 'evenodd'); }); }
+  if (netView) {
+    const rm = S.rm.reach[v] || reachMasks(v);
+    cx.fillStyle = css(P.othz); cx.fill(rm.oth, 'evenodd'); cx.fillStyle = css(P.netz); cx.fill(rm.big, 'evenodd');
+  }
+  if (v === 'opp' || v === 'after') { cx.fillStyle = cx.strokeStyle = css(P.pick); cx.fill(S.rm.pick, 'evenodd'); cx.lineWidth = 0.7 * px; cx.stroke(S.rm.pick); }
+  // priority habitat: other groups first, then the chosen habitat on top
+  const fg = r.fc.g; cx.lineWidth = 0.8 * px;
+  const hs = i => ((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296);
+  S.geo.phi.forEach((o, i) => { if (o.g !== fg) { const c = netView ? mix(P.grp[o.g], P.bg, .6) : mix(P.grp[o.g], P.bg, hs(i) * .16); cx.fillStyle = cx.strokeStyle = css(c); cx.fill(o.path, 'evenodd'); cx.stroke(o.path); } });
+  S.geo.phi.forEach((o, i) => { if (o.g === fg) {
+    let c = mix(P.core, P.bg, hs(i) * .17); if (netView) c = netOf(o, net, r.core) === net.big ? mix(P.net, P.bg, hs(i) * .12) : mix(P.oth, P.bg, hs(i) * .12);
+    cx.fillStyle = cx.strokeStyle = css(c); cx.fill(o.path, 'evenodd'); cx.stroke(o.path);
+  } });
+  if (v === 'after') { cx.fillStyle = cx.strokeStyle = css(P.pick); cx.fill(S.rm.pick, 'evenodd'); }
+  // designations
+  if (S.lay.aw) {
+    const t = document.createElement('canvas'); t.width = t.height = 14; const tx = t.getContext('2d');
+    tx.fillStyle = css(P.aw); tx.beginPath(); tx.arc(7, 7, 2.6, 0, 6.2832); tx.fill();
+    const pt = cx.createPattern(t, 'repeat'); pt.setTransform(new DOMMatrix().scale(u * 6 / 14));
+    cx.fillStyle = pt; cx.fill(S.dm.aw, 'evenodd');
+  }
+  if (S.lay.des) haloStroke(cx, S.dm.des, css(P.bg), css(P.ink), [4, 2.6], 1.0, u);
+  drawOverlay(W);
+}
+function drawOverlay(W) {
+  const r = S.res, g = S.g, k = W / g.W; let s = '';
+  const ink = 'var(--ink)';
+  if (S.view === 'opp') {
+    for (const l of r.chosen) {
+      const raw = [...l.halves[0]].reverse().concat(l.halves[1]).map(i => [(i % g.W + .5) * k, (((i / g.W) | 0) + .5) * k]);
+      const pts = NRE.chaikinOpen(raw, 2).map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1));
+      s += `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--bg)" stroke-width="3.4" stroke-linejoin="round" opacity=".8"/><polyline points="${pts.join(' ')}" fill="none" stroke="${ink}" stroke-width="1.4" stroke-dasharray="4 3" stroke-linejoin="round"/>`;
+    }
+    const rr = W < 520 ? 10 : 12;
+    for (const o of r.sites) {
+      const x = (o.cx + .5) * k, y = (o.cy + .5) * k;
+      s += `<circle cx="${x}" cy="${y}" r="${rr}" fill="var(--bg)" stroke="#CD8161" stroke-width="2"/><text x="${x}" y="${y + 4.5}" text-anchor="middle" font-size="${W < 520 ? 12 : 13}" font-weight="600" fill="${ink}">${o.letter}</text>`;
+    }
+  }
+  const km = 1000 / g.size * W, bx = W - 1000 / g.size * W - 20, by = W - 16;
+  s += `<rect x="${bx - 6}" y="${by - 24}" width="${km + 30}" height="32" fill="var(--bg)" opacity=".85"/><line x1="${bx}" y1="${by}" x2="${bx + km}" y2="${by}" stroke="${ink}" stroke-width="2"/><line x1="${bx}" y1="${by - 5}" x2="${bx}" y2="${by + 1}" stroke="${ink}"/><line x1="${bx + km}" y1="${by - 5}" x2="${bx + km}" y2="${by + 1}" stroke="${ink}"/><text x="${bx}" y="${by - 9}" font-size="12" fill="${ink}">1 km</text>`;
+  s += `<rect x="${W - 34}" y="8" width="26" height="34" fill="var(--bg)" opacity=".85"/><path d="M${W - 21} 14 l6 14 h-12z" fill="${ink}"/><text x="${W - 21}" y="40" text-anchor="middle" font-size="11" font-weight="600" fill="${ink}">N</text>`;
+  ov.setAttribute('viewBox', `0 0 ${W} ${W}`); ov.innerHTML = s;
+}
+const ro = new ResizeObserver(() => drawMap()); ro.observe(fig);
+
+function legend() {
+  const P = pal(), nm = S.res.fc.name, one = c => `<i style="background:${css(c)}"></i>`, many = a => `<i class="rp">${a.map(c => `<b style="background:${css(c)}"></b>`).join('')}</i>`;
+  const line = (col, dash, w) => `<svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="${col}" stroke-width="${w || 1.5}" stroke-dasharray="${dash}"/></svg>`;
+  let it = [];
+  if (S.view === 'opp') it = [[one(P.core), 'Existing ' + nm + ' (priority habitat)'], [one(P.pick), 'New habitat sites'], [many(P.z), 'Opportunity, lower to higher'], [many([P.grp[1], P.grp[2], P.grp[3], P.grp[4]]), 'Other priority habitat']];
+  else if (S.view === 'cover') it = [[one(P.core), 'Priority ' + nm], [many([P.grp[1], P.grp[2], P.grp[3], P.grp[4]]), 'Other priority habitat'], ...[1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13].map(c => [one(P.lc[c]), NRE.LE[c]])];
+  else it = [[one(P.net), 'Largest ' + nm + ' network'], [one(P.netz), 'Its reach'], [one(P.oth), 'Other networks'], [one(P.othz), 'Their reach']].concat(S.view === 'after' ? [[one(P.pick), 'New habitat']] : []);
+  if (S.view === 'opp') it.push([line('var(--ink)', '4 3'), 'Least-cost joining route']);
+  if (S.lay.des) it.push([line('var(--ink)', '5 3', 1.6), 'Designated sites']);
+  if (S.lay.aw) it.push([`<svg width="22" height="8" aria-hidden="true"><rect width="22" height="8" fill="${css(P.core)}"/>${[3, 9, 15].map(x => `<circle cx="${x}" cy="4" r="1.3" fill="${css(P.aw)}"/>`).join('')}</svg>`, 'Ancient woodland']);
+  if (S.lay.fz) it.push([line(css(P.fz), '0', 1.6) + line(css(P.fz), '5 4', 1.4), 'Flood zones 3 and 2']);
+  $('#legend').innerHTML = it.map(([sw, t]) => `<span>${sw}${esc(t)}</span>`).join('');
+}
+
+/* ---- Panel ---- */
+function panel() {
+  const r = S.res, b = r.before, a = r.after, nm = r.fc.name;
+  let h = `<p class="lab">${esc(S.place)} · ${esc(S.ref)}</p>`;
+  if (b.ha < 5) {
+    h += `<div class="big">${fmtHa(b.ha)} ha</div><p class="sub">of mapped ${esc(nm)} priority habitat in this square.</p><p class="warn">Too little to build a network from. Try another habitat, a bigger square or a nearby place.</p>`;
+  } else {
+    h += `<p class="lab" style="margin-top:12px">With ${S.pct}% of the land as new ${esc(nm)}</p>
+      <div class="big">${b.nets} <span>→</span> ${a.nets}</div>
+      <p class="sub">separate ${esc(nm)} networks of 1 ha or more</p>
+      <div class="kf">
+        <div><strong>${pctS(b.share)} → ${pctS(a.share)}</strong>of the habitat in the largest network</div>
+        <div><strong>${fmtHa(b.largest)} → ${fmtHa(a.largest)} ha</strong>largest network</div>
+        <div><strong>${fmtHa(r.newHa)} ha</strong>new habitat in ${r.allSites} sites</div>
+        <div><strong>${fmtHa(b.ha)} ha</strong>mapped ${esc(nm)} now, in ${b.patches} patches</div>
+      </div>`;
+  }
+  h += `<div class="budget"><label class="lab" for="pct">Land budget: ${S.pct}% of the square, about ${fmtHa(r.landHa * S.pct / 100)} ha</label><input id="pct" type="range" min="1" max="10" step="1" value="${S.pct}"></div>`;
+  if (r.sites.length) h += `<ul class="sites">` + r.sites.map(o => `<li><b>${o.letter}</b><span>${esc(action(o).short)}</span><span class="ha">${fmtHa(o.ha)} ha</span></li>`).join('') + `</ul><p class="cap" style="margin-top:8px">Sites are lettered by value. Full detail in the brief below.</p>`;
+  $('#panel').innerHTML = h;
+  $('#pct').addEventListener('input', e => { S.pct = +e.target.value; $('#pct').previousElementSibling.textContent = `Land budget: ${S.pct}% of the square, about ${fmtHa(S.res.landHa * S.pct / 100)} ha`; clearTimeout(S.t); S.t = setTimeout(() => compute(true), 250); });
+}
+
+/* ---- Words for the brief ---- */
+function action(o) {
+  const f = S.focus, c = o.now, fz = o.fzShare > 0.3;
+  const name = NRE.LE[c].toLowerCase(), A = {};
+  if (f === 'wood') {
+    A.short = (o.kind === 'Joined' ? 'Woodland link on ' : 'Woodland extension on ') + name;
+    A.how = c === 3 ? 'Let the scrub grow on into woodland by natural regeneration; keep out grazing and browse.' :
+      c === 7 ? 'Control bracken, then plant or let oak, birch and rowan seed in from the next wood.' :
+      'Plant native broadleaves at varied density with open glades, or fence for natural regeneration where seed trees are near. Give it a graded scrub edge.';
+    if (fz) A.how += ' It sits in the floodplain, so favour wet woodland (alder, willow) and leaky woody features for natural flood management.';
+  } else if (f === 'grass') {
+    A.short = (o.kind === 'Joined' ? 'Grassland link on ' : 'Grassland extension on ') + name;
+    A.how = c === 6 ? 'Revert from arable: sow local seed or spread green hay from the nearest species-rich grassland, then cut and remove to bring fertility down.' :
+      'Stop fertiliser, take a late hay cut and remove it, then add green hay or seed from nearby species-rich grassland. Graze in late summer.';
+  } else if (f === 'wet') {
+    A.short = (o.kind === 'Joined' ? 'Wetland link on ' : 'Wetland extension on ') + name;
+    A.how = 'Raise water levels with ditch blocking and sluices, dig shallow scrapes, and let wet grassland, fen or reedbed form depending on how much the water can be controlled.';
+    if (!fz) A.how += ' It sits outside the mapped flood zones, so check that water can be held here before committing.';
+  } else {
+    A.short = (o.kind === 'Joined' ? 'Heath link on ' : 'Heath extension on ') + name;
+    A.how = c === 2 ? 'Fell the conifer plantation, clear brash and needle litter to reach the old heath seed bank, then manage by grazing.' :
+      c === 7 ? 'Control bracken, spread heather brash from nearby heath and graze lightly.' :
+      c === 3 ? 'Clear most of the scrub, keep scattered trees, and graze.' :
+      'Re-create heath: test soil pH first, lower fertility and acidity if needed, then spread heather brash or seed.';
+  }
+  const near = o.names.length ? o.names.join(' and ') : '';
+  if (o.kind === 'Joined') {
+    const l = o.links[0], ends = l ? l.ends.map(i => refOf(i)) : [];
+    A.why = 'Joined: closes a gap in a least-cost route' + (ends.length ? ` between habitat near ${ends[0]} and near ${ends[1]}` : '') + (l && l.barrier ? `. The route crosses about ${Math.round(l.barrier / 10) * 10} m of built-up land or water, which needs a crossing, street trees or a green bridge` : '') + '.';
+  } else A.why = 'Bigger: extends existing ' + S.res.fc.name + (near ? ' at ' + near : '') + ', which cuts edge effects and holds more species.';
+  A.near = near;
+  return A;
+}
+function refOf(i) { const g = S.g; return NRE.gridRef(g.x0 + (i % g.W + .5) * g.cell, g.y1 - (((i / g.W) | 0) + .5) * g.cell, 6); }
+
+const PRINCIPLES = {
+  wood: ['Grow out from existing woods, ancient woodland first: they hold the seed, fungi and species new planting lacks.', 'Favour natural regeneration where seed trees are within about 100 m; plant only where it will not come.', 'Build structure: scrub edges, rides and glades matter as much as canopy.', 'Never plant on species-rich grassland, heath, bog or other priority habitat.'],
+  grass: ['Use seed or green hay of local provenance, ideally from the next field over.', 'Low fertility is the goal: cut and remove, no fertiliser, and patience.', 'Link along road verges, field margins and slopes as well as whole fields.', 'Keep trees off the best grassland; scattered scrub is fine.'],
+  wet: ['Start with water: where it sits, where it can be held, and who else depends on it.', 'Work with the floodplain; new wetland can store flood water as well as wildlife.', 'Make a mosaic of open water, reedbed, fen and wet grassland rather than one type.', 'Check archaeology early: wet ground keeps buried remains, and drainage changes can harm them.'],
+  heath: ['Restore before you create: plantations on old heath come back best.', 'Heath needs poor, acid soils: test pH and nutrients before any re-creation.', 'Plan grazing from the start; without it, heath turns to scrub and woodland.', 'Keep open sand and bare ground for invertebrates and reptiles.']
+};
+const CHECKS = ['Ownership and the landowner’s interest, including farm schemes already in place', 'Local Nature Recovery Strategy maps and measures for the area', 'Species and habitat records from the local environmental records centre', 'Historic environment record and any scheduled monuments', 'Soils, drainage and services (pipes, cables, overhead lines)', 'Public rights of way and access', 'A baseline habitat survey and the statutory biodiversity metric if Biodiversity Net Gain applies'];
+
+function brief() {
+  const r = S.res, b = r.before, a = r.after, nm = r.fc.name, today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const covs = [...r.cov].map((v, c) => [c, v]).filter(x => x[0] && x[1]).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([c, v]) => `${NRE.LE[c].toLowerCase()} ${Math.round(v / r.N * 100)}%`);
+  const des = r.desig.slice(0, 5).map(x => x.name);
+  const title = `Nature recovery brief: ${nm}, ${S.place}`;
+  const T = [], H = [];
+  H.push(`<p class="lab">Design brief</p><h3>${esc(title)}</h3><div class="meta"><span>Centre ${esc(S.ref)}</span><span>${S.g.size / 1000} km square, ${fmtHa(r.landHa)} ha of land</span><span>${esc(today)}</span></div>`);
+  T.push(title, `Centre ${S.ref} · ${S.g.size / 1000} km square · ${today}`, '');
+  const ctx = `Land cover is ${covs.join(', ')}. ` + (b.ha >= 5 ? `There are ${fmtHa(b.ha)} ha of mapped ${nm} priority habitat in ${b.patches} patches, forming ${b.nets} separate networks; the largest holds ${pctS(b.share)} of it.` : `There is only ${fmtHa(b.ha)} ha of mapped ${nm} priority habitat, too little to model a network.`) + (des.length ? ` Designated sites: ${des.join('; ')}.` : '') + (r.awHa >= 1 ? ` Ancient woodland: ${fmtHa(r.awHa)} ha.` : '') + (r.fzHa >= 1 ? ` Flood zones 2 and 3 cover ${fmtHa(r.fzHa)} ha.` : '');
+  H.push(`<h4>What is here now</h4><p>${esc(ctx)}</p>`); T.push('WHAT IS HERE NOW', ctx, '');
+  const aim = b.ha >= 5 ? `Use about ${fmtHa(r.newHa)} ha (${S.pct}% of the land) to make ${nm} more, bigger and better joined. Modelled outcome: ${b.nets} networks become ${a.nets}, the largest grows from ${fmtHa(b.largest)} to ${fmtHa(a.largest)} ha, and the share of habitat in it rises from ${pctS(b.share)} to ${pctS(a.share)}.` : `Create new ${nm} next to what little exists, then look wider for a network to join.`;
+  H.push(`<h4>The aim</h4><p>${esc(aim)}</p>`); T.push('THE AIM', aim, '');
+  if (r.sites.length) {
+    H.push(`<h4>Priority sites</h4><table class="stack"><thead><tr><th>Site</th><th>Grid ref</th><th>Area</th><th>Now</th><th>Why</th><th>What to do</th></tr></thead><tbody>` + r.sites.map(o => { const A = action(o); return `<tr><td data-l="Site">${o.letter}</td><td data-l="Grid ref" class="n">${esc(o.ref)}</td><td data-l="Area" class="n">${fmtHa(o.ha)} ha</td><td data-l="Now">${esc(NRE.LE[o.now])}</td><td data-l="Why">${esc(A.why)}</td><td data-l="What to do">${esc(A.how)}</td></tr>`; }).join('') + `</tbody></table>`);
+    T.push('PRIORITY SITES'); for (const o of r.sites) { const A = action(o); T.push(`${o.letter}. ${o.ref}, ${fmtHa(o.ha)} ha, now ${NRE.LE[o.now].toLowerCase()}. ${A.why} ${A.how}`); } T.push('');
+  }
+  const better = [];
+  if (des.length) better.push(`Bring the designated sites (${des.slice(0, 3).join('; ')}) into good management; they anchor the network.`);
+  if (S.focus === 'wood' && r.awHa >= 1) better.push('Check the ancient woodland for conifer plantation (PAWS) and plan its gradual return to native trees.');
+  better.push(`Survey the existing ${nm} patches for condition: small, isolated ones gain most from better management.`);
+  H.push(`<h4>Better: what to improve first</h4><ul>${better.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`); T.push('BETTER', ...better.map(x => '- ' + x), '');
+  H.push(`<h4>Design principles</h4><ul>${PRINCIPLES[S.focus].map(x => `<li>${esc(x)}</li>`).join('')}</ul>`); T.push('DESIGN PRINCIPLES', ...PRINCIPLES[S.focus].map(x => '- ' + x), '');
+  H.push(`<h4>Check before drawing a line</h4><ul>${CHECKS.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`); T.push('CHECK BEFORE DRAWING A LINE', ...CHECKS.map(x => '- ' + x), '');
+  const cav = 'Generated by the Nature Recovery Opportunity Engine from Natural England and Environment Agency open data. A modelled first look for discussion, not a survey or a plan.';
+  H.push(`<p class="cap" style="margin-top:20px">${esc(cav)}</p>`); T.push(cav);
+  $('#sheet').innerHTML = H.join(''); S.text = T.join('\n');
+}
+
+/* ---- Run ---- */
+function compute(keepView) {
+  S.res = NRE.run(S.g, S.d, S.focus, S.pct); resMasks();
+  S.ref = NRE.gridRef(S.g.cx, S.g.cy, 6);
+  $('#load').hidden = true; drawMap(); legend(); panel(); brief();
+}
+function setPressed(sel, v) { for (const b of document.querySelectorAll(sel + ' button')) b.setAttribute('aria-pressed', String(b.dataset.v === String(v))); }
+function status(t) { $('#status').textContent = t; }
+function liveControls() { for (const b of document.querySelectorAll('#size button,#move button')) b.disabled = S.live === false; }
+
+async function loadPreset(id) {
+  const p = PRESETS.find(x => x.id === id); status('Loading ' + p.name + '…');
+  try {
+    const j = await (await fetch('presets/' + id + '.json')).json(), g = NRE.makeGrid(j.e, j.n, j.size), M = g.W * g.H;
+    S.g = g; S.d = { cls: NRE.unpack(j.cls, M), phi: NRE.unpack(j.phi, M), flags: NRE.unpack(j.flags, M), did: NRE.unpack(j.did, M), names: j.names }; setGeo(j.vec);
+    S.place = j.name; S.preset = id; S.focus = j.focus; S.size = j.size; setPressed('#focus', S.focus); setPressed('#presets', id); setPressed('#size', S.size);
+    compute(); status('Example area, saved from Natural England data in December 2026.');
+  } catch (e) { status('Could not load the example: ' + e.message); }
+}
+
+async function readJSON(r, onBytes) {
+  if (!r.body || !r.body.getReader) { const t = await r.text(); onBytes(t.length); return JSON.parse(t); }
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes(value.length); }
+  const all = new Uint8Array(n); let k = 0; for (const p of parts) { all.set(p, k); k += p.length; }
+  return JSON.parse(new TextDecoder().decode(all));
+}
+async function liveLoad(e, n, name) {
+  if (S.busy) return; S.busy = true;
+  const g = NRE.makeGrid(Math.round(e), Math.round(n), S.size), L = {}; let bytes = 0;
+  const show = () => status(`Fetching Natural England data for ${name}: ${(bytes / 1048576).toFixed(1)} MB received…`);
+  show();
+  try {
+    await Promise.all(NRE.layerList(g).map(async l => {
+      let start = 0, got;
+      do {
+        const r = await fetch(NRE.wfsUrl(l.slug, l.type, g, start, 5000)); if (!r.ok) throw new Error('data service replied ' + r.status);
+        const j = await readJSON(r, b => { bytes += b; show(); });
+        (L[l.key] = L[l.key] || []).push(...(j.features || [])); got = (j.features || []).length; start += got;
+      } while (got === 5000);
+    }));
+    S.live = true; liveControls();
+    if (!(L.le || []).length) { status(`No Living England data at ${name}. The engine covers England only.`); return; }
+    status('Building the grid…'); await new Promise(r => setTimeout(r, 20));
+    S.d = NRE.rasterise(g, L); S.g = g; setGeo(NRE.vectorise(L, g)); S.place = name; S.preset = null; setPressed('#presets', '');
+    compute(); status(`Live data for ${name}, ${(bytes / 1048576).toFixed(1)} MB from Natural England and the Environment Agency.`);
+  } catch (err) {
+    if (err instanceof TypeError) { S.live = false; liveControls(); status('This copy cannot reach the Natural England data service, so it runs on the four examples. The hosted copy can map anywhere in England.'); }
+    else status('Something went wrong: ' + err.message);
+  } finally { S.busy = false; }
+}
+async function locate(q) {
+  q = q.trim(); if (!q) return null;
+  const gr = NRE.parseGridRef(q); if (gr) return { e: gr[0], n: gr[1], name: q.toUpperCase().replace(/\s+/g, ' ') };
+  const m = q.match(/^(-?\d+(?:\.\d+)?)\s*,?\s+(-?\d+(?:\.\d+)?)$|^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (m) { const a = +(m[1] ?? m[3]), b = +(m[2] ?? m[4]); if (Math.abs(a) <= 90 && Math.abs(b) <= 180) { const [e, n] = NRE.toBNG(a, b); return { e, n, name: NRE.gridRef(e, n, 6) }; } return { e: a, n: b, name: NRE.gridRef(a, b, 6) }; }
+  if (/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(q)) {
+    const r = await fetch('https://api.postcodes.io/postcodes/' + encodeURIComponent(q)); const j = await r.json();
+    if (j.result) return { e: j.result.eastings, n: j.result.northings, name: j.result.postcode + (j.result.admin_district ? ', ' + j.result.admin_district : '') };
+  }
+  const r = await fetch('https://api.postcodes.io/places?limit=5&q=' + encodeURIComponent(q)); const j = await r.json();
+  const p = (j.result || [])[0]; if (!p) return null;
+  const en = p.eastings && p.northings ? [p.eastings, p.northings] : NRE.toBNG(p.latitude, p.longitude);
+  return { e: en[0], n: en[1], name: p.name_1 + (p.county_unitary ? ', ' + p.county_unitary : p.region ? ', ' + p.region : '') };
+}
+
+/* ---- Events ---- */
+$('#presets').innerHTML = PRESETS.map(p => `<button type="button" data-v="${p.id}">${esc(p.name)}</button>`).join('');
+$('#presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) loadPreset(b.dataset.v); });
+$('#focus').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !S.g) return; S.focus = b.dataset.v; S.lay.aw = S.focus === 'wood'; S.lay.fz = S.focus === 'wet'; syncLay(); setPressed('#focus', S.focus); compute(); });
+$('#view').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !S.res) return; S.view = b.dataset.v; setPressed('#view', S.view); drawMap(); legend(); });
+$('#size').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !S.g || b.disabled) return; S.size = +b.dataset.v; setPressed('#size', S.size); liveLoad(S.g.cx, S.g.cy, S.place); });
+$('#move').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !S.g || b.disabled) return; const h = S.g.size / 2, v = b.dataset.v;
+  const x = S.g.cx + (v === 'e' ? h : v === 'w' ? -h : 0), y = S.g.cy + (v === 'n' ? h : v === 's' ? -h : 0); liveLoad(x, y, NRE.gridRef(x, y, 6)); });
+$('#find').addEventListener('submit', async e => {
+  e.preventDefault(); const q = $('#q').value; if (!q.trim()) return;
+  if (S.live === false) { status('This copy cannot reach the data services, so place search is off here. Try the four examples.'); return; }
+  status('Finding ' + q + '…');
+  try { const p = await locate(q); if (!p) { status('No match for “' + q + '”. Try a postcode or a grid reference.'); return; } liveLoad(p.e, p.n, p.name); }
+  catch (err) { if (err instanceof TypeError) { S.live = false; liveControls(); status('This copy cannot reach the place and data services, so it runs on the four examples. The hosted copy can map anywhere in England.'); } else status('Search failed: ' + err.message); }
+});
+function syncLay() { for (const b of document.querySelectorAll('#lay button')) b.setAttribute('aria-pressed', String(!!S.lay[b.dataset.v])); }
+$('#lay').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.lay[b.dataset.v] = !S.lay[b.dataset.v]; syncLay(); if (S.res) { drawMap(); legend(); } });
+function cellAt(ev) { const rc = cv.getBoundingClientRect(), g = S.g; const c = Math.floor((ev.clientX - rc.left) / rc.width * g.W), r = Math.floor((ev.clientY - rc.top) / rc.height * g.H); return c >= 0 && r >= 0 && c < g.W && r < g.H ? r * g.W + c : -1; }
+function infoAt(ev) {
+  if (!S.res) return; const i = cellAt(ev); if (i < 0) return; const d = S.d, r = S.res, bits = [refOf(i), NRE.LE[d.cls[i]]];
+  if (d.phi[i]) bits.push('priority ' + NRE.GROUPS[d.phi[i]].toLowerCase());
+  if (d.did[i]) bits.push(d.names[d.did[i]]); if (d.flags[i] & NRE.F.AW) bits.push('ancient woodland'); if (d.flags[i] & NRE.F.FZ3) bits.push('flood zone 3'); else if (d.flags[i] & NRE.F.FZ2) bits.push('flood zone 2');
+  if (r.pick[i]) bits.push('new habitat site'); else if (r.score[i] > 0) bits.push('opportunity ' + Math.round(r.score[i] * 100));
+  $('#info').textContent = bits.join(' · ');
+}
+cv.addEventListener('pointermove', infoAt); cv.addEventListener('click', infoAt);
+$('#copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(S.text || ''); $('#copied').textContent = 'Copied'; } catch { const s = getSelection(), rg = document.createRange(); rg.selectNodeContents($('#sheet')); s.removeAllRanges(); s.addRange(rg); $('#copied').textContent = 'Selected: copy it with your keyboard or menu'; } setTimeout(() => $('#copied').textContent = '', 4000); });
+if (window.self === window.top) { $('#print').hidden = false; $('#print').addEventListener('click', () => { try { window.print(); } catch {} }); }
+new MutationObserver(() => { if (S.res) { drawMap(); legend(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.res) { drawMap(); legend(); } });
+loadPreset('calder');
+}
+</script>
+</body>
+</html>
