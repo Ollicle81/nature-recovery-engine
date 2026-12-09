@@ -352,9 +352,14 @@ const BASES = {
 };
 function tile(url) {
   let t = tiles.get(url); if (t) return t;
-  const img = new Image(); t = { img, ok: false }; tiles.set(url, t);
-  img.onload = () => { t.ok = true; S.anyTile = true; clearTimeout(S.bt); S.bt = setTimeout(drawBase, 90); };
-  img.onerror = () => { if (!S.anyTile && !S.errT) S.errT = setTimeout(() => { S.errT = 0; if (!S.anyTile && S.base !== 'off') { S.base = 'off'; syncBase(); drawBase(); drawMap(); legend(); status('Basemap images could not load here, so the plan shows without one. They load on the hosted copy.'); } }, 2500); };
+  const img = new Image(); t = { img, ok: false, tries: 0 }; tiles.set(url, t);
+  img.onload = () => { t.ok = true; S.anyTile = true; S.errN = 0; clearTimeout(S.errT); S.errT = 0; clearTimeout(S.bt); S.bt = setTimeout(drawBase, 90); };
+  img.onerror = () => {
+    S.errN = (S.errN || 0) + 1;
+    if (t.tries < 3) { t.tries++; setTimeout(() => { if (!t.ok) img.src = url + (url.includes('?') ? '&' : '?') + 'r=' + t.tries; }, 1200 * t.tries); }
+    if (!S.anyTile && S.errN >= 6 && !S.errT) S.errT = setTimeout(() => { S.errT = 0;
+      if (!S.anyTile && S.base !== 'off') { S.base = 'off'; syncBase(); drawBase(); drawMap(); legend(); status('Map images are not arriving, so the plan shows without a basemap. This is usually a slow or blocked connection. Choose Streets or Aerial again to retry.'); } }, 12000);
+  };
   img.src = url; return t;
 }
 function drawBase() {
@@ -569,7 +574,7 @@ $('#find').addEventListener('submit', async e => {
   try { const p = await locate(q); if (!p) { status('No match for “' + q + '”. Try a postcode or a grid reference.'); return; } liveLoad(p.e, p.n, p.name); }
   catch (err) { if (err instanceof TypeError) { S.live = false; liveControls(); status('This copy cannot reach the place and data services, so it runs on the four examples. The hosted copy can map anywhere in England.'); } else status('Search failed: ' + err.message); }
 });
-$('#base').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.base = b.dataset.v; S.anyTile = false; syncBase(); drawBase(); if (S.res) { drawMap(); legend(); } });
+$('#base').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.base = b.dataset.v; S.anyTile = false; S.errN = 0; for (const [k, v] of tiles) if (!v.ok) tiles.delete(k); syncBase(); drawBase(); if (S.res) { drawMap(); legend(); } });
 function syncLay() { for (const b of document.querySelectorAll('#lay button')) b.setAttribute('aria-pressed', String(!!S.lay[b.dataset.v])); }
 $('#lay').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.lay[b.dataset.v] = !S.lay[b.dataset.v]; syncLay(); if (S.res) { drawMap(); legend(); } });
 function cellAt(ev) { const rc = cv.getBoundingClientRect(), g = S.g; const c = Math.floor((ev.clientX - rc.left) / rc.width * g.W), r = Math.floor((ev.clientY - rc.top) / rc.height * g.H); return c >= 0 && r >= 0 && c < g.W && r < g.H ? r * g.W + c : -1; }
