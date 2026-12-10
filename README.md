@@ -2,6 +2,8 @@
 
 Pick a place in England and a habitat (woodland, grassland, wetland, or heath and bog). The engine maps the habitat that is already there, finds the gaps that keep it apart, and spends a small land budget where new habitat joins it up most. It then writes a one-page design brief.
 
+**Version 2** adds soils, geology, SSSI condition and Section 41 priority species: [Ollicle81/nature-recovery-engine-v2](https://github.com/Ollicle81/nature-recovery-engine-v2).
+
 It turns Lawton's "more, bigger, better and joined" into a connectivity model, and is aimed at client conversations and Local Nature Recovery Strategy work.
 
 ## Run it
